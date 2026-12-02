@@ -869,3 +869,21 @@ No trade setting changed.
   - no opening phrase overused within a category.
 - **Guest greetings:** "Hey Ultron, I'm with <name>" or "<name> is here" gets that guest's own greeting, in both modes. Guests live in `dialogue/guests.json`, which is private and not mirrored.
 
+## v4.29: Ultron v5: memory and reminders, his library in AI mode, a daily budget
+
+- **Memory and reminders** (`memory.mjs`). Ultron remembers notes, and they survive restarts.
+  - Say "remember that…", "remind me in 20 minutes to…", "remind me tomorrow at 9 to…", "what do you remember?", "forget the note about…" or "forget everything" (he asks you to confirm first).
+  - Times are read in your time zone: "in half an hour", "tonight", "at 5 pm", "tomorrow evening".
+  - A due reminder is pushed to your phone. If the push fails, he says it first on your next call.
+  - "Remind me to sell everything" is saved as a reminder, never treated as an order.
+  - Works in both modes: free mode understands these phrases itself, and the AI gets `remember`, `recall` and `forget` tools.
+- **His 4,018 lines in AI mode.** A new `ultron_line` tool gives the AI a fresh joke, roast, quote, motivation line, fun fact or signature line from his library, never repeated in a call.
+- **New knowledge.**
+  - `duel_summary`: the DIP vs FCAT paper duel, with each trader's trades, wins, profit and who leads.
+  - `paper_tests`: the brain's paper tests, and which ones held up on trades they had never seen.
+  - Both also work in free mode: "how is the duel going?", "what have you tested?".
+- **Mood-aware AI.** The AI is told when you sound stressed, angry, excited or happy, and due reminders reach it as notes to say first.
+- **A daily AI budget** (`ULTRON_DAILY_USD`, default $1). Once today's spend reaches it, or the 300-request limit, Ultron says so once and answers from his own lines until midnight UTC. The dashboard shows today's spend, your notes and waiting reminders.
+- **Better hearing.** Every listen step tells the phone's speech recognition to expect his names (Ultron, Jarvis), Decu, the bot's words, and your guests' names.
+- Tool results that are plain sentences reach the AI as plain text instead of quoted text.
+

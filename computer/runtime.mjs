@@ -15,6 +15,7 @@ import {createPumpApi} from './pumpapi.mjs';
 import {createPumpProfile,parseProfile} from './pumpprofile.mjs';
 import {voiceConfig,voiceStatus,createVoiceCaller,voiceXml} from './voicecall.mjs';
 import {createUltron,cleanSettings,hookKey,bigWinDue,providerFields,maskPhones,ULTRON_VOICES,STYLES,styleOf} from './ultron.mjs';
+import {createMemory} from './memory.mjs';
 import {createCallLog} from './calllog.mjs';
 import {morningDue,morningBrief} from './morning.mjs';
 import {tradeRows} from './dashcalc.mjs';
@@ -1009,8 +1010,10 @@ export async function startRuntime(k, {demo=false}={}) {
     print:val('ULTRON_LOG_STDOUT','true')==='false'?()=>{}:(line)=>console.log(line),
     redact:(x)=>{ for(const secret of [...secrets,ultronKey,val('ULTRON_PASSPHRASE','')].filter(Boolean)) x=x.split(secret).join('[REDACTED]'); return maskPhones(k.redact(x)); }});
   const callTrace=(e)=>callLog.add(e);
+  // ULTRON'S MEMORY (memory.mjs): the owner's notes and reminders, saved with the engine state (survive restarts)
+  const ultronMemory=createMemory({load:()=>engine.d.ultronMemory||[],save:(notes)=>{ engine.d.ultronMemory=notes; engine.saveSoon(); }});
   const pctOf=(x)=>Number.isFinite(x)?Math.round(x*1000)/10:null, sym=(m)=>study?.records?.findLast?.(r=>r.mint===m)?.symbol||null;
-  const ultron=demo?null:createUltron({apiKey:/^REPLACE-/i.test(val('ANTHROPIC_API_KEY',''))?'':val('ANTHROPIC_API_KEY',''),model:val('ULTRON_MODEL','claude-sonnet-5-5'),effort:val('ULTRON_EFFORT','low'),thinkingLog:val('ULTRON_THINKING_LOG','true')!=='false',timezone:c.timezone||'UTC',rate:number('ULTRON_RATE',96),unlockPhrase:val('ULTRON_UNLOCK_PHRASE','Zombie GMT Master Two.'),pitch:number('ULTRON_PITCH',-8),tract:number('ULTRON_TRACT',8),
+  const ultron=demo?null:createUltron({memory:ultronMemory,dailyUsd:number('ULTRON_DAILY_USD',1),apiKey:/^REPLACE-/i.test(val('ANTHROPIC_API_KEY',''))?'':val('ANTHROPIC_API_KEY',''),model:val('ULTRON_MODEL','claude-sonnet-5-5'),effort:val('ULTRON_EFFORT','low'),thinkingLog:val('ULTRON_THINKING_LOG','true')!=='false',timezone:c.timezone||'UTC',rate:number('ULTRON_RATE',96),unlockPhrase:val('ULTRON_UNLOCK_PHRASE','Zombie GMT Master Two.'),pitch:number('ULTRON_PITCH',-8),tract:number('ULTRON_TRACT',8),
     log:(m)=>engine.event('connection',{message:m}),trace:callTrace,
     // ORDERS by phone: trading orders in paper mode only (ULTRON_LIVE_ACTIONS=true allows live), after the spoken
     // password (ULTRON_PASSPHRASE); without a password, only on calls Ultron places (ULTRON_INBOUND_ACTIONS=true allows calls to him)
@@ -1056,10 +1059,20 @@ export async function startRuntime(k, {demo=false}={}) {
         sells:engine.d.events.filter(e=>e.type==='leader-sold').slice(-2).reverse().map(e=>({coin:sym(e.mint)||null,at:e.at}))}),
       goal:()=>{ const g=goal?.summary?.({solUsd:solUsd(),mode:c.mode}); return g?{name:g.name,goalUsd:g.goalUsd,mode:c.mode,paperUsd:g.paper?.usd??null,liveUsd:g.live?.usd??null}:null; },
       credits:()=>k.heliusUsage?.()||null,
+      duel:()=>{ if(!duel) return null; const a=duel.api(), one=(t)=>t?{trades:t.summary?.n||0,wins:t.summary?.wins||0,winRate:t.summary?.winRate??null,pnlSol:t.summary?.pnlSol??0,open:(t.open||[]).length}:null;
+        return {leader:a.leader,dip:one(a.traders?.dip),fcat:one(a.traders?.fcat)}; },
+      tests:()=>{ const t=thinking?.status?.()?.tests; return Array.isArray(t)?t.map(x=>({name:x.name,verdict:x.verdict,supported:!!x.supported,sideOnly:!!x.sideOnly,best:x.best?.label??null,trades:x.trades})):null; },
       briefing:()=>morningFacts(),
     }});
   // ready = Ultron can call: the phone settings are enough. Without ANTHROPIC_API_KEY he runs in free mode (scripted answers, no AI).
-  const ultronStatus=()=>({ready:!!ultron&&voiceCfg.ready,agent:!!ultron?.ai,mode:ultron?.ai?'ai':'free',phone:voiceCfg.ready,missing:[...voiceCfg.missing],forConversation:ultron?.ai?[]:['ANTHROPIC_API_KEY'],orders:{password:!!val('ULTRON_PASSPHRASE',''),paperOnly:val('ULTRON_LIVE_ACTIONS','false')!=='true',inbound:val('ULTRON_INBOUND_ACTIONS','false')==='true'},settings:ultronSettings(),voices:ULTRON_VOICES,styles:STYLES.map(x=>({id:x.id,label:x.label})),
+  // REMINDERS (memory.mjs): pushed when due; a push that fails is retried at most every 10 minutes, and Ultron reads
+  // any reminder still unheard at the start of the next call
+  const reminderTried=new Map();
+  const reminderTimer=setInterval(()=>{ if(!k.notify) return; const at=Date.now();
+    for(const n of ultronMemory.due(at)){ if(at-(reminderTried.get(n.id)||0)<10*60_000) continue; reminderTried.set(n.id,at);
+      Promise.resolve(k.notify({title:'Ultron reminder',body:`You asked me to remind you: ${n.text}`,priority:4,tags:['alarm_clock']})).then(r=>{ if(r==='sent'){ ultronMemory.markDelivered([n.id]); reminderTried.delete(n.id); } }).catch(()=>{}); } },number('ULTRON_REMINDER_MS',60_000));
+  reminderTimer.unref?.();
+  const ultronStatus=()=>({budget:ultron?.budget?.()||null,notes:ultronMemory.size(),reminders:ultronMemory.upcoming().length,ready:!!ultron&&voiceCfg.ready,agent:!!ultron?.ai,mode:ultron?.ai?'ai':'free',phone:voiceCfg.ready,missing:[...voiceCfg.missing],forConversation:ultron?.ai?[]:['ANTHROPIC_API_KEY'],orders:{password:!!val('ULTRON_PASSPHRASE',''),paperOnly:val('ULTRON_LIVE_ACTIONS','false')!=='true',inbound:val('ULTRON_INBOUND_ACTIONS','false')==='true'},settings:ultronSettings(),voices:ULTRON_VOICES,styles:STYLES.map(x=>({id:x.id,label:x.label})),
     inboundUrl:voiceCfg.baseUrl?`${voiceCfg.baseUrl}/voice/agent/in?k=${ultronKey}`:null,last:engine.d.ultronLast||null});
   let agentRejectLogAt=0, agentRejects=0; const testCalls=new Map(); // provider call id -> test call id, for the log
   const ultronCall=async(reason,opener,announce=null,{samples=false}={})=>{ if(!ultron||!voiceCaller||!voiceCfg.ready) { const why='Ultron is not set up: '+ultronStatus().missing.join(', '); callTrace({call:null,step:'call-failed',reason,error:why}); throw new Error(why); }
@@ -1292,5 +1305,5 @@ export async function startRuntime(k, {demo=false}={}) {
     sendMorning().then(m=>engine.event('morning-push',{message:m})).catch(e=>engine.event('error',{message:'morning push: '+e.message}));
   },60_000); morningTimer?.unref?.();
   const morningStatus=()=>({on:morningOn()&&!demo,at:morningAt(),timezone:c.timezone,alertsOff:!!engine.d.alertsOff,lastAt:engine.d.morningPush?.at||null,lastResult:engine.d.morningPush?.result||null});
-  return {engine,server,study,thinking,rules,goal,duel,latency:latencyOf,setPower,desk,sendDigest,analytics:analyticsNow,stop:()=>{stopped=true;duel?.stop();clearInterval(readyTimer);study?.stop?.();goal?.flush?.();clearInterval(digestTimer);clearInterval(morningTimer);thinking?.stop?.();desk?.stop();ppFeed?.stop();if(engine.saveTimer){try{engine.save();}catch{}}for(const m of monitors?.values?.()??[]){try{m.unwatch?.();}catch{}}monitors?.clear();stopWatcher();stopSolscan();clearInterval(pruneTimer);clearInterval(watchdog);clearInterval(globalTimer);local?.blockhash?.stop();clearInterval(timer);clearInterval(balanceTimer);clearInterval(demonstration);ultron?.stop?.();clearTimeout(ultronCallBack);server.close();}};
+  return {engine,server,study,thinking,rules,goal,duel,memory:ultronMemory,latency:latencyOf,setPower,desk,sendDigest,analytics:analyticsNow,stop:()=>{stopped=true;duel?.stop();clearInterval(readyTimer);study?.stop?.();goal?.flush?.();clearInterval(digestTimer);clearInterval(morningTimer);thinking?.stop?.();desk?.stop();ppFeed?.stop();if(engine.saveTimer){try{engine.save();}catch{}}for(const m of monitors?.values?.()??[]){try{m.unwatch?.();}catch{}}monitors?.clear();stopWatcher();stopSolscan();clearInterval(pruneTimer);clearInterval(watchdog);clearInterval(globalTimer);local?.blockhash?.stop();clearInterval(timer);clearInterval(balanceTimer);clearInterval(demonstration);ultron?.stop?.();clearTimeout(ultronCallBack);clearInterval(reminderTimer);server.close();}};
 }

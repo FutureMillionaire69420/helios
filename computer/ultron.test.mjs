@@ -12,7 +12,8 @@ const toolReply = (name, input = {}) => ({ok: true, status: 200, json: async () 
 
 test('ultron: the AI\'s tools only read, plus one that only PROPOSES an order; Ultron never touches the engine himself', () => {
   const names = TOOLS.map((t) => t.name);
-  assert.deepEqual(names, ['bot_overview', 'open_positions', 'recent_trades', 'results', 'brain', 'sol_price', 'decu_activity', 'rolex_goal', 'helius_credits', 'daily_briefing', 'request_action', 'recent_events']);
+  assert.deepEqual(names, ['bot_overview', 'open_positions', 'recent_trades', 'results', 'brain', 'sol_price', 'decu_activity', 'rolex_goal', 'helius_credits', 'daily_briefing', 'request_action', 'recent_events', 'duel_summary', 'paper_tests', 'remember', 'recall', 'forget', 'ultron_line']);
+  // remember / recall / forget write only Ultron's own notes (memory.mjs), never the bot
   for (const t of TOOLS.filter((x) => x.name !== 'request_action')) assert.doesNotMatch(t.name, /set|sell|buy|change|toggle|power|send|transfer|withdraw|sign/i);
   assert.match(TOOLS.find((t) => t.name === 'request_action').description, /does NOT run it/);
   // orders run only through the functions the server hands him: no imports of the trading code, no engine calls

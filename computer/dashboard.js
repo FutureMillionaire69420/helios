@@ -737,6 +737,8 @@ function renderUltron(s) {
     : 'Press the button and Ultron rings you for a conversation about the bot.';
   const orders = u.orders ? (u.orders.password ? ' Orders (pause, sell, power, alerts, call back…) unlock with your spoken password, then he asks you to confirm each one.' : ' Orders (pause, sell, power, alerts, call back…) work on calls he places to you, after you confirm. Set ULTRON_PASSPHRASE in Render → Environment to unlock them with a spoken password instead.') + (u.orders.paperOnly ? ' Trading orders: paper mode only.' : '') : '';
   $('ul-note').textContent = (u.ready ? how + orders : 'Add in Render → Environment: ' + u.missing.join(', ') + '.') + last;
+  const b = u.budget, memEl = $('ul-memory');
+  if (memEl) memEl.textContent = `${b && u.mode === 'ai' ? `AI today: $${(b.spentUsd || 0).toFixed(4)} of $${(b.dailyUsd || 0).toFixed(2)} (${b.requests} requests)${b.over ? ', budget reached: his own lines until midnight UTC' : ''} · ` : ''}Notes: ${u.notes ?? 0} · reminders waiting: ${u.reminders ?? 0}.`;
   $('ul-call').disabled = !u.ready;
   const sel = $('ul-voice');
   if (!sel.options.length) for (const v of (u.styles || u.voices)) { const o = document.createElement('option'); o.value = v.id; o.textContent = v.label; sel.append(o); }

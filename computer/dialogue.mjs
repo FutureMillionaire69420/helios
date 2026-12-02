@@ -86,6 +86,9 @@ export function guestFor(text, dir = DIR) {
   return guestCache.get(dir).find((g) => g.line && g.re.some((r) => r.test(x))) || null;
 }
 
+/** The guests' names (capitalized ids), for speech recognition hints. */
+export function guestNames(dir = DIR) { guestFor('', dir); return (guestCache.get(dir) || []).map((g) => String(g.id || '')).filter(Boolean).map((x) => x[0].toUpperCase() + x.slice(1)); }
+
 /** The validator: every check the library must pass (used by the tests and `node dialogue.mjs`). */
 export function validate(dir = DIR, {min = 4000, required = []} = {}) {
   const problems = [], byCat = {}, seen = new Map(), files = [];

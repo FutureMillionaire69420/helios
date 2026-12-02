@@ -251,3 +251,17 @@ test('ultron orders end to end: password, confirm, the bot really pauses; the pa
   const file = fs.readFileSync(path.join(dir, 'ultron-calls.jsonl'), 'utf8');
   assert.match(file, /\[password spoken\]/); assert.doesNotMatch(file, /open sesame/i);
 });
+
+test('Ultron v5 on the server: notes saved with the engine state, a due reminder pushed once, budget in the status', async (t) => {
+  const pushes = [];
+  const {r, base} = await bot(t, {ULTRON_REMINDER_MS: '40', ULTRON_DAILY_USD: '0.5'}, {notify: async (a) => { pushes.push(a); return 'sent'; }});
+  r.memory.add('check the GTA clips', {dueAt: Date.now() - 10});
+  const reminders = () => pushes.filter((p) => p.title === 'Ultron reminder');
+  for (let i = 0; i < 40 && !reminders().length; i++) await sleep(25);
+  assert.equal(reminders().length, 1); assert.match(reminders()[0].body, /You asked me to remind you: check the GTA clips/);
+  await sleep(150);
+  assert.equal(reminders().length, 1, 'pushed once');
+  assert.equal(r.engine.d.ultronMemory[0].delivered, true, 'marked heard and saved in the engine state');
+  const st = await (await fetch(base + '/api/ultron', {headers: auth})).json();
+  assert.equal(st.notes, 1); assert.equal(st.reminders, 0); assert.ok(st.budget === null || st.budget.dailyUsd === 0.5, JSON.stringify(st.budget));
+});
