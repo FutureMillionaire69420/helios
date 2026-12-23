@@ -7,6 +7,11 @@
 // Nothing here signs or sends a transaction.
 
 export const SOLSCAN_BASE = 'https://pro-api.solscan.io/v2.0';
+// Plan: 20M CU a month, 100 CU per request. Default daily budget 5,500 requests = 550K CU a day,
+// 17.05M CU in a 31-day month: inside the plan with ~3M CU spare (SOLSCAN_MAX_PER_DAY overrides it).
+export const SOLSCAN_CU_PER_REQUEST = 100;
+export const SOLSCAN_PLAN_CU_MONTH = 20_000_000;
+export const SOLSCAN_DEFAULT_PER_DAY = 5500;
 // Solscan reports native SOL as the system program id; wrapped SOL is the token mint.
 export const SOL_MINTS = new Set(['So11111111111111111111111111111111111111111', 'So11111111111111111111111111111111111111112']);
 // Quote assets a pump.fun coin can trade against. pump.fun now also pairs coins with its own PUMP

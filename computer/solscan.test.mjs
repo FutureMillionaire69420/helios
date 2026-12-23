@@ -6,7 +6,7 @@ import path from 'node:path';
 
 // The Solscan client reads its key at import time.
 process.env.SOLSCAN_API_KEY = 'test-solscan-key';
-const {solscanQuery, solscanClient, swapFromActivity, swapsFromActivities, leaderProfile, compareDetection, startSolscanWatcher, PUMP_TOKEN} = await import('./solscan.mjs');
+const {solscanQuery, solscanClient, swapFromActivity, swapsFromActivities, leaderProfile, compareDetection, startSolscanWatcher, PUMP_TOKEN, SOLSCAN_DEFAULT_PER_DAY, SOLSCAN_CU_PER_REQUEST, SOLSCAN_PLAN_CU_MONTH} = await import('./solscan.mjs');
 const {classifyUnsupported, startRuntime} = await import('./runtime.mjs');
 const {config, setFetch, diagnose, detectBuy, detectSell} = await import('./copybot.mjs');
 
@@ -201,4 +201,20 @@ test('Solscan watcher follows the schedule: no polls while it says Infinity, pol
   await new Promise((r) => setTimeout(r, 70)); stop();
   assert.ok(polls >= 2 && polls <= 4, `${polls} polls in 70 ms at every 25 ms`);
   assert.equal(status.solscan.mode, 'coins held: watching for a missed sell'); assert.equal(status.solscan.ok, true);
+});
+
+test('Solscan default daily budget is 5,500 requests and a full 31-day month of it stays inside the 20M CU plan', () => {
+  assert.equal(SOLSCAN_DEFAULT_PER_DAY, 5500);
+  const month = SOLSCAN_DEFAULT_PER_DAY * SOLSCAN_CU_PER_REQUEST * 31;
+  assert.equal(month, 17_050_000);
+  assert.ok(month <= SOLSCAN_PLAN_CU_MONTH, 'a month at the default must fit the plan');
+  // the client takes the budget it is given and refuses the 5,501st request of the day
+  let n = 0; const c = solscanClient({apiKey: 'k', http: async () => ({success: true, data: [{}]}), budgetPerDay: SOLSCAN_DEFAULT_PER_DAY, now: () => Date.UTC(2026, 11, 23, 12)});
+  assert.equal(c.usage().budget, 5500);
+  return (async () => {
+    for (let i = 0; i < 5500; i++) { await c.get('/block/last', {}); n++; }
+    assert.equal(c.usage().left, 0);
+    await assert.rejects(c.get('/block/last', {}), /daily budget reached \(5500 requests\)/);
+    assert.equal(n, 5500);
+  })();
 });

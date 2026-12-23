@@ -887,3 +887,11 @@ No trade setting changed.
 - **Better hearing.** Every listen step tells the phone's speech recognition to expect his names (Ultron, Jarvis), Decu, the bot's words, and your guests' names.
 - Tool results that are plain sentences reach the AI as plain text instead of quoted text.
 
+
+## v4.30: Solscan budget raised to 5,500 requests a day
+
+- **Daily Solscan budget: 2,500 → 5,500 requests** (`SOLSCAN_MAX_PER_DAY`, new default `SOLSCAN_DEFAULT_PER_DAY` in `solscan.mjs`).
+  - At 100 CU a request, that is 550K CU a day. A full 31-day month at the cap is 17.05M CU, inside the 20M CU plan with about 3M spare.
+  - Checked against the Solscan account on 2026-12-23: 4.19M CU used and 15.81M left in the period ending 2027-01-06. The last 24 h used 2,229 requests (222,720 CU), 100% success, so the old cap was nearly always hit.
+  - The schedule is unchanged: every 5 s while a coin is held or Helius is down, every 60 s otherwise. With the larger budget, the "budget low" slow-down starts much later in the day.
+- A test checks the default, that a month at the default fits the plan, and that request 5,501 of the day is refused.

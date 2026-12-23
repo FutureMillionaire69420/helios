@@ -17,7 +17,7 @@ import {createStream} from './stream.mjs';
 import {createPumpPortalFeed} from './pumpportal.mjs';
 import {dexPaidFrom} from './signals.mjs';
 import {decodeBondingCurve,compileLegacy} from './pumpbuild.mjs';
-import {solscanClient,startSolscanWatcher,swapsFromActivities,leaderProfile,compareDetection} from './solscan.mjs';
+import {solscanClient,startSolscanWatcher,swapsFromActivities,leaderProfile,compareDetection,SOLSCAN_DEFAULT_PER_DAY} from './solscan.mjs';
 
 // ===== solana.js =====
 // Dependency-free Solana helpers: base58, program-derived addresses (PDA),
@@ -504,10 +504,10 @@ async function rpc(method, params, timeoutMs = 10000) {
   }
 }
 
-// SOLSCAN_MAX_PER_DAY (2500): hard daily request budget (100 CU each), counted across restarts in
-// solscan-usage.json next to the state file. 2500/day x 31 days = 7.75M CU, inside a 20M CU plan.
+// SOLSCAN_MAX_PER_DAY (5500, SOLSCAN_DEFAULT_PER_DAY): hard daily request budget (100 CU each), counted across
+// restarts in solscan-usage.json next to the state file. 5500/day x 31 days = 17.05M CU, inside a 20M CU plan.
 const solscanUsageFile = path.join(path.dirname(config.stateFile), 'solscan-usage.json');
-const solscan = solscanClient({ apiKey: config.solscanKey, http: (...a) => http(...a), budgetPerDay: num('SOLSCAN_MAX_PER_DAY', 2500),
+const solscan = solscanClient({ apiKey: config.solscanKey, http: (...a) => http(...a), budgetPerDay: num('SOLSCAN_MAX_PER_DAY', SOLSCAN_DEFAULT_PER_DAY),
   load: () => JSON.parse(fs.readFileSync(solscanUsageFile, 'utf8')), save: (u) => fs.writeFileSync(solscanUsageFile, JSON.stringify(u), { mode: 0o600 }) });
 
 const getBalanceSol = async (pubkey) => (await rpc('getBalance', [pubkey, { commitment: 'confirmed' }])).value / 1e9;
